@@ -9,18 +9,24 @@ int main(void) {
     int opcion, posponer = 0;
     int salir = 0;
     int puntuacion = 0, total = 0;
+    int puntuacion_maxima;
 
-    while (!salir) {
+    puntuacion_maxima = rand() % 200 + 1;
+
+    while (total <= puntuacion_maxima && salir == 0) {
         dado1 = rand() % 6 + 1;
         dado2 = rand() % 6 + 1;
+        
+
+        printf("Puntuacion maxima para esta partida: %d\n", puntuacion_maxima);
 
         printf("Seleccione una opcion:\n");
         printf("1. Tirar un dado\n");
         printf("2. Tirar dos dados\n");
         if (posponer < 3) {
-            printf("3. Posponer\n");
+            printf("3. No tirar dados\n");
         }
-        printf("4. Salir\n");
+        printf("4. Plantarse\n");
         printf("Opcion: ");
         scanf("%d", &opcion);
 
