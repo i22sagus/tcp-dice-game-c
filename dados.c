@@ -11,7 +11,7 @@ int main(void) {
     int puntuacion = 0, total = 0;
     int puntuacion_maxima;
 
-    puntuacion_maxima = rand() % 200 + 1;
+    puntuacion_maxima = rand() % (200 - 60 + 1) + 60;
 
     while (total <= puntuacion_maxima && salir == 0) {
         dado1 = rand() % 6 + 1;
@@ -205,9 +205,15 @@ int main(void) {
     
     }
 
-    printf("\nVeces postpuestas: %d\n\n", posponer);
-    printf("Puntuacion partida: %d\n\n", total);
+    if(total > puntuacion_maxima){
+        printf("has perdido !!!! :( \n");
 
-
+    }
+    else{
+        printf("\n");
+        printf("Veces postpuestas: %d\n",posponer);
+        printf("Puntuacion final: %d\n\n", total);
+    }
+   
     return 0;
 }
