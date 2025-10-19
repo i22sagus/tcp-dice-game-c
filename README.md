@@ -6,7 +6,10 @@ Por implementar/solucionar/probar:
 
     Solucionar:
         Que se muestre bien en el llamado el menú (probar con sleep)
-    
+        Que no se muestre lo que le ha salido al otro jugador (Cuando el rival tira los dados se muestra por pantalla lo que 
+        le ha salido al oponente eso no pude pasar)
+
+
     Probar:
         Probar que el juego funcione con un máximo de 10 jugadores, 5 partidas simultaneamente 
     
