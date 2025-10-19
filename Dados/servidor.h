@@ -14,11 +14,18 @@
 #include <netinet/in.h>
 
 #define MAX_CLIENTS 20
-#define MSG_SIZE 500  // Aumentado para contener los dados gráficos
+#define MSG_SIZE 500
 #define MAX_PARTIDAS 10
 #define MAX_JUGADORES 2
 
-typedef struct {
+// Mensajes para los menús
+#define MSG_BIENVENIDA "\033[2J\033[H🎮 ¡BIENVENIDO AL JUEGO DE LOS NÚMEROS! 🎮\n+Ok. Usuario conectado.\n"
+#define MSG_OPCIONES_INICIALES "=================================\n🚀 OPCIONES DISPONIBLES:\n1. 📝 Registrarse: REGISTRO -u <usuario> -p <password>\n2. 🔐 Iniciar sesión: USUARIO <usuario>\n3. 🚪 Salir: SALIR\n=================================\n"
+#define MSG_POST_LOGIN "\033[2J\033[H🎉 ¡SESIÓN INICIADA CON ÉXITO! 🎉\n=================================\n🎯 COMANDOS DISPONIBLES:\n- 🎮 INICIAR-PARTIDA: Buscar oponente\n- ❓ AYUDA: Mostrar esta ayuda\n- 🚪 SALIR: Cerrar sesión\n=================================\n"
+#define MSG_VICTORIA "\033[2J\033[H🏆 ¡PARTIDA TERMINADA! 🏆\n=================================\n🎯 OPCIONES DISPONIBLES:\n- 🎮 INICIAR-PARTIDA: Jugar otra partida\n- 🚪 SALIR: Abandonar la sala\n=================================\n"
+
+typedef struct
+{
     char username[MSG_SIZE];
     char contraseña[50];
     int socket;
@@ -26,15 +33,18 @@ typedef struct {
     int puntuacion;
     int no_tiradas_restantes;
     int plantado;
+    int ultima_tirada; // Nueva variable para almacenar la última tirada
 } Player;
 
-typedef struct {
+typedef struct
+{
     Player jugadores[MAX_JUGADORES];
     int num_jugadores;
     int jugador_actual;
     int partida_iniciada;
     int objetivo;
     int turno;
+    int numero_turno;
 } Match;
 
 extern Player players[MAX_CLIENTS];
@@ -62,7 +72,8 @@ void eliminarPartida(int index);
 void actualizarEstadoServidor();
 void notificarRivalAbandono(int partidaIndex, int jugadorIndex);
 int generarObjetivo();
-char* obtenerDadoGrafico(int valor);
-char* obtenerDosDadosGraficos(int dado1, int dado2);
+char *obtenerDadoGrafico(int valor);
+char *obtenerDosDadosGraficos(int dado1, int dado2);
+void enviarMenuTurno(Match *partida, int jugadorIndex);
 
 #endif

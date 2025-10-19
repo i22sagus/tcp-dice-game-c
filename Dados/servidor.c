@@ -99,9 +99,8 @@ int main()
 
                                 FD_SET(new_sd, &input_fds);
 
-                                enviarMensaje(new_sd, "+Ok. Usuario conectado.\n");
-                                enviarMensaje(new_sd, "Introduzca una de las siguientes opciones:\n");
-                                enviarMensaje(new_sd, "Registrarse en el servidor: REGISTRO –u usuario –p password.\nIniciar sesión: USUARIO <usuario>.\nSalir: SALIR.\n");
+                                enviarMensaje(new_sd, MSG_BIENVENIDA);
+                                enviarMensaje(new_sd, MSG_OPCIONES_INICIALES);
 
                                 actualizarEstadoServidor();
                             }
@@ -140,6 +139,18 @@ int main()
                                 salirCliente(i, &input_fds, &numClientes, arrayClientes);
                                 actualizarEstadoServidor();
                             }
+                            else if (strncmp(data_buffer, "AYUDA\n", 6) == 0)
+                            {
+                                int userIndex = buscarUsuarioPorSocket(i);
+                                if (userIndex != -1 && players[userIndex].estado == 2)
+                                {
+                                    enviarMensaje(i, MSG_POST_LOGIN);
+                                }
+                                else
+                                {
+                                    enviarMensaje(i, MSG_OPCIONES_INICIALES);
+                                }
+                            }
                             else if (strncmp(data_buffer, "USUARIO ", 8) == 0)
                             {
                                 char usuario[MSG_SIZE];
@@ -157,7 +168,7 @@ int main()
                                     players[userIndex].estado = 1;
                                     players[userIndex].socket = i;
 
-                                    enviarMensaje(i, "+Ok. Usuario correcto\n");
+                                    enviarMensaje(i, "\033[2J\033[H+Ok. Usuario correcto\n");
                                     enviarMensaje(i, "Ahora debe introducir la contraseña con el siguiente formato: PASSWORD <contraseña>\n");
                                 }
                                 else
@@ -176,10 +187,8 @@ int main()
                                     if (strcmp(players[userIndex].contraseña, password) == 0)
                                     {
                                         players[userIndex].estado = 2;
-                                        enviarMensaje(i, "+Ok. Usuario validado.\n");
+                                        enviarMensaje(i, MSG_POST_LOGIN);
                                         agregarUsuarioLogueado(players[userIndex]);
-
-                                        enviarMensaje(i, "Para iniciar el emparejamiento introduzca 'INICIAR-PARTIDA'.\n");
 
                                         actualizarEstadoServidor();
                                     }
@@ -219,7 +228,8 @@ int main()
                                         player_count++;
 
                                         UpdateDataBase(players, player_count);
-                                        enviarMensaje(i, "+Ok. Ha sido registrado correctamente.\n");
+                                        enviarMensaje(i, "\033[2J\033[H+Ok. Ha sido registrado correctamente.\n");
+                                        enviarMensaje(i, MSG_OPCIONES_INICIALES);
 
                                         actualizarEstadoServidor();
                                     }
@@ -237,13 +247,19 @@ int main()
                             else if (strncmp(data_buffer, "TIRAR-DADOS", 11) == 0)
                             {
                                 int num_dados;
-                                if (sscanf(data_buffer + 12, "%d", &num_dados) == 1) {
-                                    if (num_dados == 1 || num_dados == 2) {
+                                if (sscanf(data_buffer + 12, "%d", &num_dados) == 1)
+                                {
+                                    if (num_dados == 1 || num_dados == 2)
+                                    {
                                         tirarDados(i, num_dados);
-                                    } else {
+                                    }
+                                    else
+                                    {
                                         enviarMensaje(i, "-Err. Número de dados no válido. Use 1 o 2.\n");
                                     }
-                                } else {
+                                }
+                                else
+                                {
                                     enviarMensaje(i, "-Err. Formato incorrecto. Use: TIRAR-DADOS 1 o TIRAR-DADOS 2\n");
                                 }
                             }
@@ -257,7 +273,7 @@ int main()
                             }
                             else
                             {
-                                enviarMensaje(i, "-Err. Opcion no valida\n");
+                                enviarMensaje(i, "-Err. Opcion no valida. Use 'AYUDA' para ver los comandos disponibles.\n");
                             }
                         }
                         else
