@@ -23,6 +23,7 @@ void actualizarEstadoServidor();
 
 int main()
 {
+    srand(time(NULL)); // Inicializar semilla aleatoria una sola vez
     InitializeDataBase("Datos.txt");
 
     int sock_descriptor, new_sd;

@@ -15,7 +15,7 @@
 
 #define MAX_CLIENTS 20
 #define MSG_SIZE 500
-#define MAX_PARTIDAS 10
+#define MAX_PARTIDAS 5  // Solo 5 partidas activas
 #define MAX_JUGADORES 2
 
 // Mensajes para los menús
@@ -33,7 +33,7 @@ typedef struct
     int puntuacion;
     int no_tiradas_restantes;
     int plantado;
-    int ultima_tirada; // Nueva variable para almacenar la última tirada
+    int ultima_tirada;
 } Player;
 
 typedef struct
