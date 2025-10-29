@@ -92,57 +92,26 @@ char *obtenerDadoGrafico(int valor)
     return dado;
 }
 
-// Función MEJORADA para mostrar dados UNO AL LADO DEL OTRO (como en los primeros ficheros)
+// Función MODIFICADA para mostrar dos dados UNO ENCIMA DEL OTRO
 char *obtenerDosDadosGraficos(int dado1, int dado2)
 {
     static char dados[1000];
-    
-    // Obtener los gráficos de cada dado
-    char *grafico1 = obtenerDadoGrafico(dado1);
+
+    // Debido a que obtenerDadoGrafico usa un buffer estático, debemos copiar
+    // la primera representación antes de llamar a la segunda para evitar que
+    // ambas apunten al mismo contenido.
+    char grafico_tmp[300];
+
+    // Obtener primer dado y copiarlo en un buffer temporal
+    strncpy(grafico_tmp, obtenerDadoGrafico(dado1), sizeof(grafico_tmp)-1);
+    grafico_tmp[sizeof(grafico_tmp)-1] = '\0';
+
+    // Obtener el segundo dado (sobreescribirá el buffer estático interno)
     char *grafico2 = obtenerDadoGrafico(dado2);
-    
-    // Crear copias para procesar
-    char copia1[200], copia2[200];
-    strcpy(copia1, grafico1);
-    strcpy(copia2, grafico2);
-    
-    // Arrays para almacenar las líneas
-    char lineas1[5][30];
-    char lineas2[5][30];
-    
-    // Procesar primer dado
-    char *token = strtok(copia1, "\n");
-    int i = 0;
-    while (token != NULL && i < 5) {
-        strncpy(lineas1[i], token, sizeof(lineas1[i]) - 1);
-        lineas1[i][sizeof(lineas1[i]) - 1] = '\0';
-        token = strtok(NULL, "\n");
-        i++;
-    }
-    
-    // Procesar segundo dado
-    token = strtok(copia2, "\n");
-    i = 0;
-    while (token != NULL && i < 5) {
-        strncpy(lineas2[i], token, sizeof(lineas2[i]) - 1);
-        lineas2[i][sizeof(lineas2[i]) - 1] = '\0';
-        token = strtok(NULL, "\n");
-        i++;
-    }
-    
-    // Combinar los dados lado a lado
-    snprintf(dados, sizeof(dados),
-             "%s   %s\n"
-             "%s   %s\n"
-             "%s   %s\n"
-             "%s   %s\n"
-             "%s   %s",
-             lineas1[0], lineas2[0],
-             lineas1[1], lineas2[1],
-             lineas1[2], lineas2[2],
-             lineas1[3], lineas2[3],
-             lineas1[4], lineas2[4]);
-    
+
+    // Combinar los dados uno encima del otro usando el contenido seguro
+    snprintf(dados, sizeof(dados), "%s\n%s", grafico_tmp, grafico2);
+
     return dados;
 }
 
@@ -521,7 +490,8 @@ void tirarDados(int socket, int num_dados)
         else
         {
             // Solo enviar turno si el siguiente jugador NO está plantado
-            if (!partida->jugadores[partida->turno].plantado) {
+            if (!partida->jugadores[partida->turno].plantado)
+            {
                 // Preparar el mensaje para el siguiente turno CON LIMPIEZA DE PANTALLA
                 snprintf(data_buffer, sizeof(data_buffer),
                          "\033[2J\033[H=== TURNO %d ===\n"
@@ -536,22 +506,26 @@ void tirarDados(int socket, int num_dados)
                          partida->jugadores[jugadorIndex].ultima_tirada);
                 enviarMensaje(partida->jugadores[partida->turno].socket, data_buffer);
                 enviarMenuTurno(partida, partida->turno);
-            } else {
+            }
+            else
+            {
                 // Si el siguiente jugador está plantado, seguir con el turno hasta que se plante
-                enviarMensaje(partida->jugadores[partida->turno].socket, 
-                             "⏳ Tu turno ha sido saltado porque estás plantado. Espera a que termine la partida.\n");
+                enviarMensaje(partida->jugadores[partida->turno].socket,
+                              "⏳ Tu turno ha sido saltado porque estás plantado. Espera a que termine la partida.\n");
                 // Buscar siguiente jugador no plantado
                 int siguiente_turno = (partida->turno + 1) % partida->num_jugadores;
                 int intentos = 0;
-                while (partida->jugadores[siguiente_turno].plantado && intentos < partida->num_jugadores) {
+                while (partida->jugadores[siguiente_turno].plantado && intentos < partida->num_jugadores)
+                {
                     siguiente_turno = (siguiente_turno + 1) % partida->num_jugadores;
                     intentos++;
                 }
-                
-                if (intentos < partida->num_jugadores) {
+
+                if (intentos < partida->num_jugadores)
+                {
                     partida->turno = siguiente_turno;
                     partida->numero_turno++;
-                    
+
                     snprintf(data_buffer, sizeof(data_buffer),
                              "\033[2J\033[H=== TURNO %d ===\n"
                              "🎲 ¡ES TU TURNO! 🎲\n"
@@ -565,7 +539,9 @@ void tirarDados(int socket, int num_dados)
                              partida->jugadores[jugadorIndex].ultima_tirada);
                     enviarMensaje(partida->jugadores[partida->turno].socket, data_buffer);
                     enviarMenuTurno(partida, partida->turno);
-                } else {
+                }
+                else
+                {
                     // Todos están plantados
                     verificarFinPartida(partida);
                 }
@@ -618,7 +594,8 @@ void noTirarDados(int socket)
         enviarMensaje(socket, data_buffer);
 
         // Solo enviar turno si el siguiente jugador NO está plantado
-        if (!partida->jugadores[partida->turno].plantado) {
+        if (!partida->jugadores[partida->turno].plantado)
+        {
             // Preparar el mensaje para el siguiente turno con menú
             snprintf(data_buffer, sizeof(data_buffer),
                      "\033[2J\033[H=== TURNO %d ===\n"
@@ -647,19 +624,23 @@ void noTirarDados(int socket)
                      partida->objetivo,
                      partida->jugadores[partida->turno].ultima_tirada);
             enviarMensaje(partida->jugadores[jugadorIndex].socket, data_buffer);
-        } else {
+        }
+        else
+        {
             // Si el siguiente jugador está plantado, buscar siguiente no plantado
             int siguiente_turno = (partida->turno + 1) % partida->num_jugadores;
             int intentos = 0;
-            while (partida->jugadores[siguiente_turno].plantado && intentos < partida->num_jugadores) {
+            while (partida->jugadores[siguiente_turno].plantado && intentos < partida->num_jugadores)
+            {
                 siguiente_turno = (siguiente_turno + 1) % partida->num_jugadores;
                 intentos++;
             }
-            
-            if (intentos < partida->num_jugadores) {
+
+            if (intentos < partida->num_jugadores)
+            {
                 partida->turno = siguiente_turno;
                 partida->numero_turno++;
-                
+
                 snprintf(data_buffer, sizeof(data_buffer),
                          "\033[2J\033[H=== TURNO %d ===\n"
                          "🎲 ¡ES TU TURNO! 🎲\n"
@@ -673,7 +654,9 @@ void noTirarDados(int socket)
                          partida->jugadores[jugadorIndex].ultima_tirada);
                 enviarMensaje(partida->jugadores[partida->turno].socket, data_buffer);
                 enviarMenuTurno(partida, partida->turno);
-            } else {
+            }
+            else
+            {
                 // Todos están plantados
                 verificarFinPartida(partida);
             }
@@ -703,9 +686,9 @@ void plantarse(int socket)
         int jugadorIndex = (partida->jugadores[0].socket == socket) ? 0 : 1;
 
         partida->jugadores[jugadorIndex].plantado = 1;
-        
+
         char data_buffer[MSG_SIZE];
-        snprintf(data_buffer, sizeof(data_buffer), 
+        snprintf(data_buffer, sizeof(data_buffer),
                  "🛑 Te has plantado con %d puntos. Espera a que el otro jugador se plante.\n",
                  partida->jugadores[jugadorIndex].puntuacion);
         enviarMensaje(socket, data_buffer);
@@ -719,18 +702,21 @@ void plantarse(int socket)
         enviarMensaje(partida->jugadores[oponenteIndex].socket, data_buffer);
 
         // Si es el turno del jugador que se planta, buscar siguiente jugador no plantado
-        if (partida->turno == jugadorIndex) {
+        if (partida->turno == jugadorIndex)
+        {
             int siguiente_turno = (jugadorIndex + 1) % partida->num_jugadores;
             int intentos = 0;
-            while (partida->jugadores[siguiente_turno].plantado && intentos < partida->num_jugadores) {
+            while (partida->jugadores[siguiente_turno].plantado && intentos < partida->num_jugadores)
+            {
                 siguiente_turno = (siguiente_turno + 1) % partida->num_jugadores;
                 intentos++;
             }
-            
-            if (intentos < partida->num_jugadores) {
+
+            if (intentos < partida->num_jugadores)
+            {
                 partida->turno = siguiente_turno;
                 partida->numero_turno++;
-                
+
                 snprintf(data_buffer, sizeof(data_buffer),
                          "\033[2J\033[H=== TURNO %d ===\n"
                          "🎲 ¡ES TU TURNO! 🎲\n"
@@ -751,183 +737,172 @@ void plantarse(int socket)
     }
 }
 
-// Función COMPLETAMENTE CORREGIDA para determinar el ganador
+// Función MEJORADA para determinar el ganador con mensajes específicos por situación
 void verificarFinPartida(Match *partida)
 {
     // Verificar si ambos jugadores están plantados
     int jugadores_plantados = 0;
-    for (int i = 0; i < partida->num_jugadores; i++) {
-        if (partida->jugadores[i].plantado) {
+    for (int i = 0; i < partida->num_jugadores; i++)
+    {
+        if (partida->jugadores[i].plantado)
+        {
             jugadores_plantados++;
         }
     }
-    
-    if (jugadores_plantados == partida->num_jugadores) {
+
+    if (jugadores_plantados == partida->num_jugadores)
+    {
         // AMBOS JUGADORES PLANTADOS - DETERMINAR GANADOR
-        
+
         int puntos1 = partida->jugadores[0].puntuacion;
         int puntos2 = partida->jugadores[1].puntuacion;
         int objetivo = partida->objetivo;
-        
+
         char mensaje_ganador[800];
         char mensaje_perdedor[800];
-        
+
         // Determinar quién es el ganador
-        int ganador = -1;
-        
+
         // Caso 1: Ambos se pasaron - nadie gana
-        if (puntos1 > objetivo && puntos2 > objetivo) {
+        if (puntos1 > objetivo && puntos2 > objetivo)
+        {
             // Mensaje para ambos: empate negativo
             snprintf(mensaje_ganador, sizeof(mensaje_ganador),
                      "\n🏆 PARTIDA TERMINADA 🏆\n"
-                     "=================================\n"
-                     "😅 ¡AMBOS OS HABÉIS PASADO!\n"
                      "🎯 Objetivo: %d\n"
                      "📊 Tu puntuación: %d\n"
                      "📊 Puntuación rival: %d\n"
-                     "❌ No hay ganador\n"
-                     "=================================\n",
+                     "😅 ¡AMBOS OS HABÉIS PASADO DEL OBJETIVO!\n"
+                     "❌ No hay ganador en esta partida\n",
                      objetivo, puntos1, puntos2);
-            
+
             enviarMensaje(partida->jugadores[0].socket, mensaje_ganador);
             enviarMensaje(partida->jugadores[1].socket, mensaje_ganador);
         }
         // Caso 2: Solo jugador 1 se pasó - jugador 2 gana
-        else if (puntos1 > objetivo) {
+        else if (puntos1 > objetivo)
+        {
             // Mensaje para PERDEDOR (jugador 1)
             snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
                      "\n🏆 PARTIDA TERMINADA 🏆\n"
-                     "=================================\n"
-                     "😞 ¡HAS PERDIDO!\n"
                      "🎯 Objetivo: %d\n"
-                     "📊 Tu puntuación: %d ❌ (Te pasaste)\n"
+                     "📊 Tu puntuación: %d\n"
                      "📊 Puntuación ganador: %d\n"
-                     "🎉 Ganador: %s\n"
-                     "=================================\n",
+                     "😞 ¡HAS PERDIDO! Te has pasado del objetivo\n"
+                     "🎉 Ganador: %s\n",
                      objetivo, puntos1, puntos2, partida->jugadores[1].username);
-            
+
             // Mensaje para GANADOR (jugador 2)
             snprintf(mensaje_ganador, sizeof(mensaje_ganador),
                      "\n🏆 PARTIDA TERMINADA 🏆\n"
-                     "=================================\n"
-                     "🎉 ¡HAS GANADO! 🎉\n"
                      "🎯 Objetivo: %d\n"
-                     "📊 Tu puntuación: %d ✅\n"
+                     "📊 Tu puntuación: %d\n"
                      "📊 Puntuación perdedor: %d\n"
-                     "✨ ¡Felicidades %s!\n"
-                     "=================================\n",
+                     "🎉 ¡HAS GANADO! Tu rival se pasó del objetivo\n"
+                     "✨ ¡Felicidades %s!\n",
                      objetivo, puntos2, puntos1, partida->jugadores[1].username);
-            
+
             enviarMensaje(partida->jugadores[0].socket, mensaje_perdedor);
             enviarMensaje(partida->jugadores[1].socket, mensaje_ganador);
         }
         // Caso 3: Solo jugador 2 se pasó - jugador 1 gana
-        else if (puntos2 > objetivo) {
+        else if (puntos2 > objetivo)
+        {
             // Mensaje para GANADOR (jugador 1)
             snprintf(mensaje_ganador, sizeof(mensaje_ganador),
                      "\n🏆 PARTIDA TERMINADA 🏆\n"
-                     "=================================\n"
-                     "🎉 ¡HAS GANADO! 🎉\n"
                      "🎯 Objetivo: %d\n"
-                     "📊 Tu puntuación: %d ✅\n"
+                     "📊 Tu puntuación: %d\n"
                      "📊 Puntuación perdedor: %d\n"
-                     "✨ ¡Felicidades %s!\n"
-                     "=================================\n",
+                     "🎉 ¡HAS GANADO! Tu rival se pasó del objetivo\n"
+                     "✨ ¡Felicidades %s!\n",
                      objetivo, puntos1, puntos2, partida->jugadores[0].username);
-            
+
             // Mensaje para PERDEDOR (jugador 2)
             snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
                      "\n🏆 PARTIDA TERMINADA 🏆\n"
-                     "=================================\n"
-                     "😞 ¡HAS PERDIDO!\n"
                      "🎯 Objetivo: %d\n"
-                     "📊 Tu puntuación: %d ❌ (Te pasaste)\n"
+                     "📊 Tu puntuación: %d\n"
                      "📊 Puntuación ganador: %d\n"
-                     "🎉 Ganador: %s\n"
-                     "=================================\n",
+                     "😞 ¡HAS PERDIDO! Te has pasado del objetivo\n"
+                     "🎉 Ganador: %s\n",
                      objetivo, puntos2, puntos1, partida->jugadores[0].username);
-            
+
             enviarMensaje(partida->jugadores[0].socket, mensaje_ganador);
             enviarMensaje(partida->jugadores[1].socket, mensaje_perdedor);
         }
         // Caso 4: Ambos por debajo del objetivo - gana el que tiene más puntos
-        else {
-            if (puntos1 > puntos2) {
+        else
+        {
+            if (puntos1 > puntos2)
+            {
                 // Jugador 1 gana
                 snprintf(mensaje_ganador, sizeof(mensaje_ganador),
                          "\n🏆 PARTIDA TERMINADA 🏆\n"
-                         "=================================\n"
-                         "🎉 ¡HAS GANADO! 🎉\n"
                          "🎯 Objetivo: %d\n"
-                         "📊 Tu puntuación: %d ✅\n"
+                         "📊 Tu puntuación: %d\n"
                          "📊 Puntuación perdedor: %d\n"
-                         "✨ ¡Felicidades %s!\n"
-                         "=================================\n",
+                         "🎉 ¡HAS GANADO! Tienes más puntos que tu rival\n"
+                         "✨ ¡Felicidades %s!\n",
                          objetivo, puntos1, puntos2, partida->jugadores[0].username);
-                
+
                 snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
                          "\n🏆 PARTIDA TERMINADA 🏆\n"
-                         "=================================\n"
-                         "😞 ¡HAS PERDIDO!\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación ganador: %d\n"
-                         "🎉 Ganador: %s\n"
-                         "=================================\n",
+                         "😞 ¡HAS PERDIDO! Tu rival tiene más puntos\n"
+                         "🎉 Ganador: %s\n",
                          objetivo, puntos2, puntos1, partida->jugadores[0].username);
-                
+
                 enviarMensaje(partida->jugadores[0].socket, mensaje_ganador);
                 enviarMensaje(partida->jugadores[1].socket, mensaje_perdedor);
             }
-            else if (puntos2 > puntos1) {
+            else if (puntos2 > puntos1)
+            {
                 // Jugador 2 gana
                 snprintf(mensaje_ganador, sizeof(mensaje_ganador),
                          "\n🏆 PARTIDA TERMINADA 🏆\n"
-                         "=================================\n"
-                         "🎉 ¡HAS GANADO! 🎉\n"
                          "🎯 Objetivo: %d\n"
-                         "📊 Tu puntuación: %d ✅\n"
+                         "📊 Tu puntuación: %d\n"
                          "📊 Puntuación perdedor: %d\n"
-                         "✨ ¡Felicidades %s!\n"
-                         "=================================\n",
+                         "🎉 ¡HAS GANADO! Tienes más puntos que tu rival\n"
+                         "✨ ¡Felicidades %s!\n",
                          objetivo, puntos2, puntos1, partida->jugadores[1].username);
-                
+
                 snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
                          "\n🏆 PARTIDA TERMINADA 🏆\n"
-                         "=================================\n"
-                         "😞 ¡HAS PERDIDO!\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación ganador: %d\n"
-                         "🎉 Ganador: %s\n"
-                         "=================================\n",
+                         "😞 ¡HAS PERDIDO! Tu rival tiene más puntos\n"
+                         "🎉 Ganador: %s\n",
                          objetivo, puntos1, puntos2, partida->jugadores[1].username);
-                
+
                 enviarMensaje(partida->jugadores[0].socket, mensaje_perdedor);
                 enviarMensaje(partida->jugadores[1].socket, mensaje_ganador);
             }
-            else {
+            else
+            {
                 // Empate exacto
                 snprintf(mensaje_ganador, sizeof(mensaje_ganador),
                          "\n🏆 PARTIDA TERMINADA 🏆\n"
-                         "=================================\n"
-                         "🤝 ¡EMPATE!\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación rival: %d\n"
-                         "¡Ambos igual de buenos!\n"
-                         "=================================\n",
+                         "🤝 ¡EMPATE! Ambos tenéis la misma puntuación\n"
+                         "¡Ambos igual de buenos!\n",
                          objetivo, puntos1, puntos2);
-                
+
                 enviarMensaje(partida->jugadores[0].socket, mensaje_ganador);
                 enviarMensaje(partida->jugadores[1].socket, mensaje_ganador);
             }
         }
-        
+
         // Enviar opciones post-partida a AMBOS
         enviarMensaje(partida->jugadores[0].socket, MSG_VICTORIA);
         enviarMensaje(partida->jugadores[1].socket, MSG_VICTORIA);
-        
+
         // Eliminar partida
         int index = partida - active_matches;
         eliminarPartida(index);
@@ -935,6 +910,7 @@ void verificarFinPartida(Match *partida)
     }
 }
 
+// Función MODIFICADA para actualizar el estado del servidor sin mostrar puntuaciones
 void actualizarEstadoServidor()
 {
     system("clear");
@@ -962,11 +938,9 @@ void actualizarEstadoServidor()
         }
         else if (partida->num_jugadores == 2)
         {
-            printf("Match %d: [%s (%d pts%s) vs %s (%d pts%s)] - Objetivo: %d - Turno: %d\n", i + 1,
-                   partida->jugadores[0].username, partida->jugadores[0].puntuacion,
-                   partida->jugadores[0].plantado ? ", PLANTADO" : "",
-                   partida->jugadores[1].username, partida->jugadores[1].puntuacion,
-                   partida->jugadores[1].plantado ? ", PLANTADO" : "",
+            printf("Match %d: [%s vs %s] - Objetivo: %d - Turno: %d\n", i + 1,
+                   partida->jugadores[0].username,
+                   partida->jugadores[1].username,
                    partida->objetivo, partida->numero_turno);
         }
     }
@@ -1002,6 +976,7 @@ void eliminarPartida(int index)
     match_count--;
 }
 
+// Función MEJORADA para notificar abandono con mensajes específicos
 void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
 {
     if (partidaIndex < 0 || partidaIndex >= match_count)
@@ -1009,36 +984,42 @@ void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
 
     Match *partida = &active_matches[partidaIndex];
     int oponenteIndex = (jugadorIndex == 0) ? 1 : 0;
-    
+
     // Determinar ganador basado en puntuaciones
     int puntosAbandonador = partida->jugadores[jugadorIndex].puntuacion;
     int puntosGanador = partida->jugadores[oponenteIndex].puntuacion;
     int objetivo = partida->objetivo;
-    
+
     char data_buffer[MSG_SIZE];
-    
-    if (puntosGanador <= objetivo) {
+
+    if (puntosGanador <= objetivo)
+    {
         // El jugador restante gana automáticamente si no se pasó
         snprintf(data_buffer, sizeof(data_buffer),
                  "\n🏆 ¡HAS GANADO LA PARTIDA! 🏆\n"
-                 "Tu rival ha abandonado.\n"
                  "🎯 Objetivo: %d\n"
                  "📊 Tu puntuación: %d\n"
+                 "📊 Puntuación del rival que abandonó: %d\n"
+                 "🎉 ¡HAS GANADO! Tu rival ha abandonado la partida\n"
                  "✨ ¡Felicidades %s!\n",
-                 objetivo, puntosGanador, partida->jugadores[oponenteIndex].username);
-    } else {
+                 objetivo, puntosGanador, puntosAbandonador, partida->jugadores[oponenteIndex].username);
+    }
+    else
+    {
         // Ambos perdieron (el ganador también se pasó)
         snprintf(data_buffer, sizeof(data_buffer),
-                 "\n😞 El rival ha abandonado, pero te habías pasado del objetivo.\n"
+                 "\n🏆 PARTIDA TERMINADA 🏆\n"
                  "🎯 Objetivo: %d\n"
                  "📊 Tu puntuación: %d\n"
-                 "❌ No hay ganador en esta partida.\n",
-                 objetivo, puntosGanador);
+                 "📊 Puntuación del rival que abandonó: %d\n"
+                 "😞 Tu rival ha abandonado, pero te habías pasado del objetivo\n"
+                 "❌ No hay ganador en esta partida\n",
+                 objetivo, puntosGanador, puntosAbandonador);
     }
-    
+
     enviarMensaje(partida->jugadores[oponenteIndex].socket, data_buffer);
     enviarMensaje(partida->jugadores[oponenteIndex].socket, MSG_VICTORIA);
-    
+
     eliminarPartida(partidaIndex);
     actualizarEstadoServidor();
 }
