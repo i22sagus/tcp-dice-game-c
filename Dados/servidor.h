@@ -14,14 +14,14 @@
 
 #define MAX_CLIENTS 20
 #define MSG_SIZE 500
-#define MAX_PARTIDAS 5  // Solo 5 partidas activas
+#define MAX_PARTIDAS 5 // Solo 5 partidas activas
 #define MAX_JUGADORES 2
 
 // Mensajes para los menús
 #define MSG_BIENVENIDA "\033[2J\033[H🎮 ¡BIENVENIDO AL JUEGO DE LOS NÚMEROS! 🎮\n+Ok. Usuario conectado.\n"
 #define MSG_OPCIONES_INICIALES "=================================\n🚀 OPCIONES DISPONIBLES:\n1. 📝 Registrarse: REGISTRO -u <usuario> -p <password>\n2. 🔐 Iniciar sesión: USUARIO <usuario>\n3. 🚪 Salir: SALIR\n=================================\n"
 #define MSG_POST_LOGIN "\033[2J\033[H🎉 ¡SESIÓN INICIADA CON ÉXITO! 🎉\n=================================\n🎯 COMANDOS DISPONIBLES:\n- 🎮 INICIAR-PARTIDA: Buscar oponente\n- ❓ AYUDA: Mostrar esta ayuda\n- 🚪 SALIR: Cerrar sesión\n=================================\n"
-#define MSG_VICTORIA "\033[2J\033[H🏆 ¡PARTIDA TERMINADA! 🏆\n=================================\n🎯 OPCIONES DISPONIBLES:\n- 🎮 INICIAR-PARTIDA: Jugar otra partida\n- 🚪 SALIR: Abandonar la sala\n=================================\n"
+#define MSG_VICTORIA "\n=================================\n🎯 OPCIONES DISPONIBLES:\n- 🎮 INICIAR-PARTIDA: Jugar otra partida\n- 🚪 SALIR: Abandonar la sala\n=================================\n"
 
 typedef struct
 {

@@ -69,23 +69,6 @@ int main()
                     printf("%s", data_buffer);
                 }
                 fflush(stdout);
-
-                // Detectar mensaje de victoria
-                if (strstr(data_buffer, "¡HAS GANADO") != NULL ||
-                    strstr(data_buffer, "HA GANADO LA PARTIDA") != NULL)
-                {
-                    printf("\n🏆 ¡FELICIDADES! 🏆\n");
-                }
-
-                // Detectar fin de partida
-                if (strstr(data_buffer, "ganado") != NULL ||
-                    strstr(data_buffer, "empatado") != NULL ||
-                    strstr(data_buffer, "terminado") != NULL ||
-                    strstr(data_buffer, "abandonado") != NULL ||
-                    strstr(data_buffer, "PARTIDA TERMINADA") != NULL)
-                {
-                    printf("\n🎮 Partida finalizada. Puedes iniciar una nueva con 'INICIAR-PARTIDA' o salir con 'SALIR'\n");
-                }
             }
             else
             {

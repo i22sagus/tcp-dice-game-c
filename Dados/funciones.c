@@ -103,8 +103,8 @@ char *obtenerDosDadosGraficos(int dado1, int dado2)
     char grafico_tmp[300];
 
     // Obtener primer dado y copiarlo en un buffer temporal
-    strncpy(grafico_tmp, obtenerDadoGrafico(dado1), sizeof(grafico_tmp)-1);
-    grafico_tmp[sizeof(grafico_tmp)-1] = '\0';
+    strncpy(grafico_tmp, obtenerDadoGrafico(dado1), sizeof(grafico_tmp) - 1);
+    grafico_tmp[sizeof(grafico_tmp) - 1] = '\0';
 
     // Obtener el segundo dado (sobreescribirá el buffer estático interno)
     char *grafico2 = obtenerDadoGrafico(dado2);
@@ -768,7 +768,7 @@ void verificarFinPartida(Match *partida)
         {
             // Mensaje para ambos: empate negativo
             snprintf(mensaje_ganador, sizeof(mensaje_ganador),
-                     "\n🏆 PARTIDA TERMINADA 🏆\n"
+                     "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                      "🎯 Objetivo: %d\n"
                      "📊 Tu puntuación: %d\n"
                      "📊 Puntuación rival: %d\n"
@@ -784,7 +784,7 @@ void verificarFinPartida(Match *partida)
         {
             // Mensaje para PERDEDOR (jugador 1)
             snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
-                     "\n🏆 PARTIDA TERMINADA 🏆\n"
+                     "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                      "🎯 Objetivo: %d\n"
                      "📊 Tu puntuación: %d\n"
                      "📊 Puntuación ganador: %d\n"
@@ -794,7 +794,7 @@ void verificarFinPartida(Match *partida)
 
             // Mensaje para GANADOR (jugador 2)
             snprintf(mensaje_ganador, sizeof(mensaje_ganador),
-                     "\n🏆 PARTIDA TERMINADA 🏆\n"
+                     "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                      "🎯 Objetivo: %d\n"
                      "📊 Tu puntuación: %d\n"
                      "📊 Puntuación perdedor: %d\n"
@@ -810,7 +810,7 @@ void verificarFinPartida(Match *partida)
         {
             // Mensaje para GANADOR (jugador 1)
             snprintf(mensaje_ganador, sizeof(mensaje_ganador),
-                     "\n🏆 PARTIDA TERMINADA 🏆\n"
+                     "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                      "🎯 Objetivo: %d\n"
                      "📊 Tu puntuación: %d\n"
                      "📊 Puntuación perdedor: %d\n"
@@ -820,7 +820,7 @@ void verificarFinPartida(Match *partida)
 
             // Mensaje para PERDEDOR (jugador 2)
             snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
-                     "\n🏆 PARTIDA TERMINADA 🏆\n"
+                     "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                      "🎯 Objetivo: %d\n"
                      "📊 Tu puntuación: %d\n"
                      "📊 Puntuación ganador: %d\n"
@@ -838,7 +838,7 @@ void verificarFinPartida(Match *partida)
             {
                 // Jugador 1 gana
                 snprintf(mensaje_ganador, sizeof(mensaje_ganador),
-                         "\n🏆 PARTIDA TERMINADA 🏆\n"
+                         "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación perdedor: %d\n"
@@ -847,7 +847,7 @@ void verificarFinPartida(Match *partida)
                          objetivo, puntos1, puntos2, partida->jugadores[0].username);
 
                 snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
-                         "\n🏆 PARTIDA TERMINADA 🏆\n"
+                         "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación ganador: %d\n"
@@ -862,7 +862,7 @@ void verificarFinPartida(Match *partida)
             {
                 // Jugador 2 gana
                 snprintf(mensaje_ganador, sizeof(mensaje_ganador),
-                         "\n🏆 PARTIDA TERMINADA 🏆\n"
+                         "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación perdedor: %d\n"
@@ -871,7 +871,7 @@ void verificarFinPartida(Match *partida)
                          objetivo, puntos2, puntos1, partida->jugadores[1].username);
 
                 snprintf(mensaje_perdedor, sizeof(mensaje_perdedor),
-                         "\n🏆 PARTIDA TERMINADA 🏆\n"
+                         "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación ganador: %d\n"
@@ -886,7 +886,7 @@ void verificarFinPartida(Match *partida)
             {
                 // Empate exacto
                 snprintf(mensaje_ganador, sizeof(mensaje_ganador),
-                         "\n🏆 PARTIDA TERMINADA 🏆\n"
+                         "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                          "🎯 Objetivo: %d\n"
                          "📊 Tu puntuación: %d\n"
                          "📊 Puntuación rival: %d\n"
@@ -996,7 +996,7 @@ void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
     {
         // El jugador restante gana automáticamente si no se pasó
         snprintf(data_buffer, sizeof(data_buffer),
-                 "\n🏆 ¡HAS GANADO LA PARTIDA! 🏆\n"
+                 "\033[2J\033[H\n🏆 ¡HAS GANADO LA PARTIDA! 🏆\n"
                  "🎯 Objetivo: %d\n"
                  "📊 Tu puntuación: %d\n"
                  "📊 Puntuación del rival que abandonó: %d\n"
@@ -1008,7 +1008,7 @@ void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
     {
         // Ambos perdieron (el ganador también se pasó)
         snprintf(data_buffer, sizeof(data_buffer),
-                 "\n🏆 PARTIDA TERMINADA 🏆\n"
+                 "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                  "🎯 Objetivo: %d\n"
                  "📊 Tu puntuación: %d\n"
                  "📊 Puntuación del rival que abandonó: %d\n"
