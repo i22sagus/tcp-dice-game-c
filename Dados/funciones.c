@@ -326,7 +326,7 @@ void iniciarPartida(int socket)
 
             // Enviar estado del turno al jugador que empieza con menú
             snprintf(data_buffer, sizeof(data_buffer),
-                     "\033[2J\033[H=== TURNO %d ===\n"
+                     "=== TURNO %d ===\n"
                      "🎲 ¡ES TU TURNO! 🎲\n"
                      "📊 Tu puntuación: %d\n"
                      "🎯 Puntuación objetivo: %d\n"
@@ -341,7 +341,7 @@ void iniciarPartida(int socket)
 
             // Enviar estado de espera al otro jugador
             snprintf(data_buffer, sizeof(data_buffer),
-                     "\033[2J\033[H=== TURNO %d ===\n"
+                     "=== TURNO %d ===\n"
                      "⏳ Esperando tu turno...\n"
                      "📊 Tu puntuación: %d\n"
                      "🎯 Puntuación objetivo: %d\n"
@@ -449,34 +449,18 @@ void tirarDados(int socket, int num_dados)
         }
         enviarMensaje(socket, data_buffer);
 
-        // Notificar al oponente - TAMBIÉN CON LOS DADOS
+        // Notificar al oponente - enviar un mensaje conciso SIN los gráficos de los dados
         int oponenteIndex = (jugadorIndex == 0) ? 1 : 0;
-        if (num_dados == 1)
-        {
-            char *dadoGrafico = obtenerDadoGrafico(dado1);
-            snprintf(data_buffer, sizeof(data_buffer),
-                     "\n"
-                     "=================================\n"
-                     "🎲 TU RIVAL HA TIRADO 1 DADO:\n"
-                     "%s\n"
-                     "📊 PUNTUACIÓN OBTENIDA EN ESTE TURNO: %d\n"
-                     "=================================\n",
-                     dadoGrafico, partida->jugadores[jugadorIndex].ultima_tirada);
-        }
-        else
-        {
-            char *dadosGraficos = obtenerDosDadosGraficos(dado1, dado2);
-            snprintf(data_buffer, sizeof(data_buffer),
-                     "\n"
-                     "=================================\n"
-                     "🎲 TU RIVAL HA TIRADO 2 DADOS:\n"
-                     "%s\n"
-                     "📊 PUNTUACIÓN OBTENIDA EN ESTE TURNO: %d\n"
-                     "=================================\n",
-                     dadosGraficos, partida->jugadores[jugadorIndex].ultima_tirada);
-        }
-        enviarMensaje(partida->jugadores[oponenteIndex].socket, data_buffer);
+        char opponent_buffer[512];
+        // Construir mensaje sencillo para el oponente (sin gráficos de dados)
 
+        // Enviar la notificación al oponente *solo* si existe y está conectado.
+        if (partida->jugadores[oponenteIndex].socket > 0)
+        {
+            enviarMensaje(partida->jugadores[oponenteIndex].socket, opponent_buffer);
+        }
+
+        // Cambiar turno e incrementar el número de turno
         // Cambiar turno e incrementar el número de turno
         partida->turno = oponenteIndex;
         partida->numero_turno++;
@@ -494,7 +478,7 @@ void tirarDados(int socket, int num_dados)
             {
                 // Preparar el mensaje para el siguiente turno CON LIMPIEZA DE PANTALLA
                 snprintf(data_buffer, sizeof(data_buffer),
-                         "\033[2J\033[H=== TURNO %d ===\n"
+                         "=== TURNO %d ===\n"
                          "🎲 ¡ES TU TURNO! 🎲\n"
                          "📊 Tu puntuación: %d\n"
                          "🎯 Puntuación objetivo: %d\n"
@@ -511,7 +495,7 @@ void tirarDados(int socket, int num_dados)
             {
                 // Si el siguiente jugador está plantado, seguir con el turno hasta que se plante
                 enviarMensaje(partida->jugadores[partida->turno].socket,
-                              "⏳ Tu turno ha sido saltado porque estás plantado. Espera a que termine la partida.\n");
+                              "Se ha omitido tu turno, puesto que ya te has plantado. Espera a que termine la partida.\n");
                 // Buscar siguiente jugador no plantado
                 int siguiente_turno = (partida->turno + 1) % partida->num_jugadores;
                 int intentos = 0;
@@ -527,7 +511,7 @@ void tirarDados(int socket, int num_dados)
                     partida->numero_turno++;
 
                     snprintf(data_buffer, sizeof(data_buffer),
-                             "\033[2J\033[H=== TURNO %d ===\n"
+                             "=== TURNO %d ===\n"
                              "🎲 ¡ES TU TURNO! 🎲\n"
                              "📊 Tu puntuación: %d\n"
                              "🎯 Puntuación objetivo: %d\n"
@@ -598,7 +582,7 @@ void noTirarDados(int socket)
         {
             // Preparar el mensaje para el siguiente turno con menú
             snprintf(data_buffer, sizeof(data_buffer),
-                     "\033[2J\033[H=== TURNO %d ===\n"
+                     "=== TURNO %d ===\n"
                      "🎲 ¡ES TU TURNO! 🎲\n"
                      "📊 Tu puntuación: %d\n"
                      "🎯 Puntuación objetivo: %d\n"
@@ -613,7 +597,7 @@ void noTirarDados(int socket)
 
             // Mensaje de espera para el otro jugador
             snprintf(data_buffer, sizeof(data_buffer),
-                     "\033[2J\033[H=== TURNO %d ===\n"
+                     "=== TURNO %d ===\n"
                      "⏳ Esperando tu turno...\n"
                      "📊 Tu puntuación: %d\n"
                      "🎯 Puntuación objetivo: %d\n"
@@ -642,7 +626,7 @@ void noTirarDados(int socket)
                 partida->numero_turno++;
 
                 snprintf(data_buffer, sizeof(data_buffer),
-                         "\033[2J\033[H=== TURNO %d ===\n"
+                         "=== TURNO %d ===\n"
                          "🎲 ¡ES TU TURNO! 🎲\n"
                          "📊 Tu puntuación: %d\n"
                          "🎯 Puntuación objetivo: %d\n"
