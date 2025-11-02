@@ -451,14 +451,23 @@ void tirarDados(int socket, int num_dados)
 
         // Notificar al oponente - enviar un mensaje conciso SIN los gráficos de los dados
         int oponenteIndex = (jugadorIndex == 0) ? 1 : 0;
+        // ...existing code...
         char opponent_buffer[512];
-        // Construir mensaje sencillo para el oponente (sin gráficos de dados)
+        snprintf(opponent_buffer, sizeof(opponent_buffer),
+                 "\n⏳ Tu rival ha jugado. Espera tu turno...\n"
+                 "👤 Última tirada del rival: %d\n"
+                 "📊 Tu puntuación: %d\n"
+                 "🎯 Objetivo: %d\n",
+                 partida->jugadores[jugadorIndex].ultima_tirada,
+                 partida->jugadores[oponenteIndex].puntuacion,
+                 partida->objetivo);
 
         // Enviar la notificación al oponente *solo* si existe y está conectado.
         if (partida->jugadores[oponenteIndex].socket > 0)
         {
             enviarMensaje(partida->jugadores[oponenteIndex].socket, opponent_buffer);
         }
+// ...existing code...
 
         // Cambiar turno e incrementar el número de turno
         // Cambiar turno e incrementar el número de turno
@@ -495,7 +504,7 @@ void tirarDados(int socket, int num_dados)
             {
                 // Si el siguiente jugador está plantado, seguir con el turno hasta que se plante
                 enviarMensaje(partida->jugadores[partida->turno].socket,
-                              "Se ha omitido tu turno, puesto que ya te has plantado. Espera a que termine la partida.\n");
+                              "\nSe ha omitido tu turno, puesto que ya te has plantado\n. Espera a que termine la partida.\n");
                 // Buscar siguiente jugador no plantado
                 int siguiente_turno = (partida->turno + 1) % partida->num_jugadores;
                 int intentos = 0;
@@ -673,7 +682,7 @@ void plantarse(int socket)
 
         char data_buffer[MSG_SIZE];
         snprintf(data_buffer, sizeof(data_buffer),
-                 "🛑 Te has plantado con %d puntos. Espera a que el otro jugador se plante.\n",
+                 "\nTe has plantado con %d puntos\n. Espera a que el otro jugador se plante.\n",
                  partida->jugadores[jugadorIndex].puntuacion);
         enviarMensaje(socket, data_buffer);
 
