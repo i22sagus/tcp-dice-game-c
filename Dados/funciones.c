@@ -1,19 +1,42 @@
+// Función del fichero:
+// Este fichero contiene funciones auxiliares para el servidor del juego.
+// Incluye rutinas para enviar mensajes a clientes, representar dados en ASCII,
+// gestionar la base de datos de usuarios (lectura/actualización), gestión de partidas
+// (iniciar, tirar dados, pasar, plantarse, verificar fin, eliminar, notificar abandono),
+// y utilidades como el manejador de señales y generación de objetivos.
+//
+// Por qué se realiza así:
+// - Separar estas funciones en un fichero permite mantener la lógica del servidor (I/O, sockets)
+//   separada de las operaciones del juego y utilidades, mejorando mantenibilidad.
+// - Se usan buffers y snprintf para evitar desbordamientos y para componer mensajes complejos.
+// - Se mantienen estructuras globales (players, active_matches, etc.) compartidas con servidor.c.
+
+// Incluir la cabecera con definiciones de estructuras, constantes y prototipos.
 #include "servidor.h"
+// Incluir funciones de manipulación de cadenas (strcpy, strlen, strcmp, etc.)
 #include <string.h>
 
 // Función para enviar mensajes
+// Esta función envía el contenido de 'mensaje' al socket indicado usando send().
+// send() toma el descriptor del socket, el buffer, la longitud a enviar y flags (0 aquí).
 void enviarMensaje(int socket, const char *mensaje)
 {
+    // Envía exactamente strlen(mensaje) bytes; asume que mensaje está terminado en '\0'
     send(socket, mensaje, strlen(mensaje), 0);
 }
 
 // Función para enviar el menú de turno a un jugador
+// Toma la partida y el índice del jugador en esa partida y construye un menú con opciones.
 void enviarMenuTurno(Match *partida, int jugadorIndex)
 {
+    // Buffer local para componer el menú
     char menu[MSG_SIZE];
+    // Obtener cuántos pases le quedan al jugador (no_tiradas_restantes)
     int pases_restantes = partida->jugadores[jugadorIndex].no_tiradas_restantes;
+    // Determinar índice del oponente (si jugadorIndex es 0, oponente es 1, y viceversa)
     int oponenteIndex = (jugadorIndex == 0) ? 1 : 0;
 
+    // Usamos snprintf para evitar desbordamientos y componer el texto con la variable pases_restantes.
     snprintf(menu, sizeof(menu),
              "\n"
              "=================================\n"
@@ -28,17 +51,23 @@ void enviarMenuTurno(Match *partida, int jugadorIndex)
              "> ",
              pases_restantes);
 
+    // Enviar el menú ya formado al socket del jugador correspondiente.
     enviarMensaje(partida->jugadores[jugadorIndex].socket, menu);
 }
 
 // Función MEJORADA para obtener la representación gráfica de un dado (ASCII mejorado)
+// Devuelve un puntero a un buffer estático con el dibujo del dado correspondiente al valor.
 char *obtenerDadoGrafico(int valor)
 {
+    // Buffer estático: la función devuelve puntero a memoria estática para no depender del caller.
+    // Nota: por ser estático, el contenido se sobreescribe en llamadas sucesivas.
     static char dado[200];
 
+    // Usamos switch para seleccionar la representación ASCII según el valor del dado (1..6).
     switch (valor)
     {
     case 1:
+        // snprintf escribe en 'dado' la cadena del dado con un punto central.
         snprintf(dado, sizeof(dado),
                  "┌─────────┐\n"
                  "│         │\n"
@@ -87,85 +116,110 @@ char *obtenerDadoGrafico(int valor)
                  "└─────────┘");
         break;
     default:
+        // Caso por defecto para valores fuera de 1..6.
         snprintf(dado, sizeof(dado), "Dado inválido");
     }
+    // Retornamos el puntero al buffer estático con la representación.
     return dado;
 }
 
 // Función MODIFICADA para mostrar dos dados UNO ENCIMA DEL OTRO
+// Combina las representaciones ASCII de dos dados en un único buffer.
+// Nota importante: como obtenerDadoGrafico devuelve un buffer estático, hay que copiar
+// su contenido antes de llamar de nuevo a la función para evitar sobreescrituras.
 char *obtenerDosDadosGraficos(int dado1, int dado2)
 {
+    // Buffer estático grande para contener ambos dibujos concatenados.
     static char dados[1000];
 
-    // Debido a que obtenerDadoGrafico usa un buffer estático, debemos copiar
-    // la primera representación antes de llamar a la segunda para evitar que
-    // ambas apunten al mismo contenido.
+    // Buffer temporal para guardar la primera representación de forma segura.
     char grafico_tmp[300];
 
-    // Obtener primer dado y copiarlo en un buffer temporal
+    // Copiar la primera representación en grafico_tmp. strncpy protege el tamaño.
     strncpy(grafico_tmp, obtenerDadoGrafico(dado1), sizeof(grafico_tmp) - 1);
+    // Asegurar terminación nula.
     grafico_tmp[sizeof(grafico_tmp) - 1] = '\0';
 
-    // Obtener el segundo dado (sobreescribirá el buffer estático interno)
+    // Obtener la segunda representación (esto reutiliza el buffer estático interno).
     char *grafico2 = obtenerDadoGrafico(dado2);
 
-    // Combinar los dados uno encima del otro usando el contenido seguro
+    // Combinar ambas representaciones en 'dados' con un salto de línea intermedio.
     snprintf(dados, sizeof(dados), "%s\n%s", grafico_tmp, grafico2);
 
+    // Devolver el buffer estático con la combinación final.
     return dados;
 }
 
+// Inicializa la "base de datos" de usuarios leyendo el fichero filename.
+// Si el fichero no existe, lo crea vacío y luego lo abre para leer (comportamiento robusto).
 void InitializeDataBase(const char *filename)
 {
+    // Intentar abrir el fichero en modo lectura.
     FILE *file = fopen(filename, "r");
     if (file == NULL)
     {
+        // Si no existe, informar y crear un fichero nuevo.
         printf("No se encuentra la base de datos, creando Datos.txt\n");
         file = fopen(filename, "w");
         if (file == NULL)
         {
+            // Si falla la creación, mostrar error y salir de la función.
             perror("Error al crear la base de datos");
             return;
         }
+        // Cerrar el fichero recién creado y volver a abrir en modo lectura.
         fclose(file);
         file = fopen(filename, "r");
     }
 
+    // Reiniciar el contador de jugadores en memoria antes de cargar.
     player_count = 0;
+    // Leer pares "username password" hasta EOF. fscanf devuelve EOF cuando termina.
     while (fscanf(file, "%s %s", players[player_count].username, players[player_count].contraseña) != EOF)
     {
-        players[player_count].estado = 0;
-        players[player_count].socket = -1;
-        players[player_count].puntuacion = 0;
-        players[player_count].no_tiradas_restantes = 3;
-        players[player_count].plantado = 0;
-        players[player_count].ultima_tirada = 0;
-        player_count++;
+        // Inicializar campos adicionales del jugador por defecto:
+        players[player_count].estado = 0;                 // No logueado
+        players[player_count].socket = -1;                // Sin socket asociado
+        players[player_count].puntuacion = 0;             // Puntuación inicial
+        players[player_count].no_tiradas_restantes = 3;   // Pases iniciales
+        players[player_count].plantado = 0;               // No plantado
+        players[player_count].ultima_tirada = 0;          // Última tirada vacía
+        player_count++;                                   // Incrementar contador
+        // Evitar desbordar el array players si hay muchos registros.
         if (player_count >= MAX_CLIENTS)
             break;
     }
+    // Cerrar el fichero al terminar la carga.
     fclose(file);
 }
 
+// Guarda la base de datos de usuarios en "Datos.txt" sobrescribiendo su contenido.
+// Esta función escribe los usuarios registrados (username y contraseña) en el fichero.
 void UpdateDataBase(Player players[], int player_count)
 {
+    // Abrir en modo escritura (truncate): sobrescribe el fichero existente.
     FILE *file = fopen("Datos.txt", "w");
     if (file == NULL)
     {
         perror("Error al guardar la base de datos");
         return;
     }
+    // Escribir cada usuario en una línea: "username password\n"
     for (int i = 0; i < player_count && i < MAX_CLIENTS; i++)
     {
         fprintf(file, "%s %s\n", players[i].username, players[i].contraseña);
     }
+    // Cerrar fichero una vez guardado.
     fclose(file);
 }
 
+// Buscar un usuario por nombre y devolver su índice en el array players.
+// Si no se encuentra, devuelve -1.
 int buscarUsuario(const char *usuario)
 {
     for (int i = 0; i < player_count && i < MAX_CLIENTS; i++)
     {
+        // strcmp devuelve 0 si las cadenas son iguales.
         if (strcmp(players[i].username, usuario) == 0)
         {
             return i;
@@ -174,6 +228,8 @@ int buscarUsuario(const char *usuario)
     return -1;
 }
 
+// Buscar usuario por el descriptor de socket asociado y devolver su índice.
+// Esto permite localizar qué usuario corresponde al socket que recibe datos.
 int buscarUsuarioPorSocket(int socket)
 {
     for (int i = 0; i < player_count && i < MAX_CLIENTS; i++)
@@ -186,6 +242,8 @@ int buscarUsuarioPorSocket(int socket)
     return -1;
 }
 
+// Agregar un usuario a la lista de usuarios activos/logueados
+// Se copia la estructura Player en el array ActivePlayers si hay sitio.
 void agregarUsuarioLogueado(Player user)
 {
     if (active_player_count < MAX_CLIENTS)
@@ -194,11 +252,15 @@ void agregarUsuarioLogueado(Player user)
     }
 }
 
+// Gestiona la desconexión de un cliente: cierra socket, actualiza arrays y estado de jugadores y partidas.
 void salirCliente(int socket, fd_set *input_fds, int *numClientes, int arrayClientes[])
 {
+    // Cerrar descriptor del socket para liberar el recurso.
     close(socket);
+    // Quitar el descriptor del conjunto que usa select().
     FD_CLR(socket, input_fds);
 
+    // Eliminar el socket del array arrayClientes desplazando elementos.
     for (int i = 0; i < *numClientes; i++)
     {
         if (arrayClientes[i] == socket)
@@ -212,6 +274,7 @@ void salirCliente(int socket, fd_set *input_fds, int *numClientes, int arrayClie
         }
     }
 
+    // Eliminar al usuario de ActivePlayers si estaba ahí (array de logueados).
     for (int i = 0; i < active_player_count && i < MAX_CLIENTS; i++)
     {
         if (ActivePlayers[i].socket == socket)
@@ -225,6 +288,7 @@ void salirCliente(int socket, fd_set *input_fds, int *numClientes, int arrayClie
         }
     }
 
+    // Restaurar el estado del jugador en el array players (si tenía ese socket).
     for (int i = 0; i < player_count && i < MAX_CLIENTS; i++)
     {
         if (players[i].socket == socket)
@@ -239,6 +303,7 @@ void salirCliente(int socket, fd_set *input_fds, int *numClientes, int arrayClie
         }
     }
 
+    // Comprobar si el socket pertenecía a alguna partida activa: notificar o eliminar partida.
     for (int i = 0; i < match_count && i < MAX_PARTIDAS; i++)
     {
         for (int j = 0; j < MAX_JUGADORES; j++)
@@ -247,30 +312,39 @@ void salirCliente(int socket, fd_set *input_fds, int *numClientes, int arrayClie
             {
                 if (active_matches[i].num_jugadores == 1)
                 {
+                    // Si solo había 1 jugador en la partida, eliminarla completamente.
                     eliminarPartida(i);
                 }
                 else if (active_matches[i].num_jugadores == 2)
                 {
+                    // Si había 2 jugadores, notificar abandono al rival.
                     notificarRivalAbandono(i, j);
                 }
                 break;
             }
         }
     }
+    // Actualizar la vista/estado del servidor en la consola del administrador.
     actualizarEstadoServidor();
 }
 
+// Manejador simple para la señal SIGINT (Ctrl+C).
+// Al recibir la señal, imprime mensaje y termina el proceso.
 void manejador(int signum)
 {
     printf("\nServidor apagado\n");
     exit(0);
 }
 
+// Generar objetivo aleatorio para la partida: número entre 60 y 200 (inclusive).
+// Explicación: rand() % 141 genera 0..140, +60 da 60..200.
 int generarObjetivo()
 {
     return rand() % 141 + 60;
 }
 
+// Iniciar o unir a una partida: se añade el jugador al último match si hay hueco,
+// o se crea una nueva partida esperando rival.
 void iniciarPartida(int socket)
 {
     if (match_count < MAX_PARTIDAS)
@@ -284,6 +358,7 @@ void iniciarPartida(int socket)
 
         if (match_count == 0 || active_matches[match_count - 1].num_jugadores == MAX_JUGADORES)
         {
+            // Crear nueva partida con un solo jugador (esperando rival).
             Match nuevaPartida;
             nuevaPartida.num_jugadores = 1;
             nuevaPartida.jugador_actual = 0;
@@ -291,19 +366,23 @@ void iniciarPartida(int socket)
             nuevaPartida.turno = 0;
             nuevaPartida.numero_turno = 0;
 
+            // Copiar datos del jugador desde players[userIndex] y reiniciar campos de partida.
             nuevaPartida.jugadores[0] = players[userIndex];
             nuevaPartida.jugadores[0].puntuacion = 0;
             nuevaPartida.jugadores[0].no_tiradas_restantes = 3;
             nuevaPartida.jugadores[0].plantado = 0;
             nuevaPartida.jugadores[0].ultima_tirada = 0;
 
+            // Añadir la partida al array de partidas activas y actualizar contador.
             active_matches[match_count] = nuevaPartida;
             match_count++;
 
+            // Informar al cliente que está esperando un oponente.
             enviarMensaje(socket, "⏳ Esperando otro jugador... Usa 'SALIR' para cancelar.\n");
         }
         else
         {
+            // Unirse a la última partida que estaba esperando un jugador.
             Match *partida = &active_matches[match_count - 1];
 
             partida->jugadores[1] = players[userIndex];
@@ -320,6 +399,7 @@ void iniciarPartida(int socket)
 
             char data_buffer[MSG_SIZE];
 
+            // Notificar a ambos jugadores que la partida ha comenzado e indicar el objetivo.
             snprintf(data_buffer, sizeof(data_buffer), "🎯 ¡COMIENZA LA PARTIDA! Número objetivo: %d 🎯\n", partida->objetivo);
             enviarMensaje(partida->jugadores[0].socket, data_buffer);
             enviarMensaje(partida->jugadores[1].socket, data_buffer);
@@ -356,14 +436,19 @@ void iniciarPartida(int socket)
     }
     else
     {
+        // Si se alcanzó el número máximo de partidas, informar al usuario.
         enviarMensaje(socket, "-Err. No se pueden iniciar más partidas.\n");
     }
 }
 
+// Función que procesa la acción de tirar dados por parte de un jugador.
+// Busca la partida del socket, valida turno y estado, genera tiradas aleatorias,
+// actualiza puntuaciones y notifica a ambos jugadores.
 void tirarDados(int socket, int num_dados)
 {
     int partidaIndex = -1;
 
+    // Localizar la partida que contiene el socket del jugador que llamó.
     for (int i = 0; i < match_count && i < MAX_PARTIDAS; i++)
     {
         for (int j = 0; j < MAX_JUGADORES; j++)
@@ -381,44 +466,51 @@ void tirarDados(int socket, int num_dados)
         Match *partida = &active_matches[partidaIndex];
         int jugadorIndex = (partida->jugadores[0].socket == socket) ? 0 : 1;
 
+        // Comprobar que es el turno del jugador que intenta tirar.
         if (partida->turno != jugadorIndex)
         {
             enviarMensaje(socket, "-Err. No es tu turno.\n");
             return;
         }
 
+        // No permitir tirar si el jugador ya se ha plantado.
         if (partida->jugadores[jugadorIndex].plantado)
         {
             enviarMensaje(socket, "-Err. Ya te has plantado.\n");
             return;
         }
 
+        // No permitir tirar si ya alcanzó o superó el objetivo (debe plantarse).
         if (partida->jugadores[jugadorIndex].puntuacion >= partida->objetivo)
         {
             enviarMensaje(socket, "-Err. Excedido el valor del objetivo. Debes plantarte.\n");
             return;
         }
 
+        // Ajuste rápido de la semilla para que la tirada varie según el número de turno.
         srand(time(NULL) + partida->numero_turno);
-        int dado1 = rand() % 6 + 1;
+        int dado1 = rand() % 6 + 1; // Primer dado: 1..6
         int dado2 = 0;
         int suma = dado1;
 
+        // Si solicita lanzar 2 dados, generar el segundo y sumar.
         if (num_dados == 2)
         {
             dado2 = rand() % 6 + 1;
             suma = dado1 + dado2;
         }
 
-        // Guardar la última tirada
+        // Guardar la última tirada y actualizar la puntuación del jugador.
         partida->jugadores[jugadorIndex].ultima_tirada = suma;
         partida->jugadores[jugadorIndex].puntuacion += suma;
 
+        // Buffer amplio para mensajes que incluyen gráficos ASCII.
         char data_buffer[1500]; // Aumentado para los gráficos de dados
 
         // ENVIAR AL JUGADOR QUE TIRÓ - CON GRÁFICOS DE DADOS
         if (num_dados == 1)
         {
+            // Obtener dibujo del dado y componer el mensaje con puntuación resultante.
             char *dadoGrafico = obtenerDadoGrafico(dado1);
             snprintf(data_buffer, sizeof(data_buffer),
                      "\n"
@@ -434,6 +526,7 @@ void tirarDados(int socket, int num_dados)
         }
         else
         {
+            // Obtener representación combinada de dos dados y componer el mensaje.
             char *dadosGraficos = obtenerDosDadosGraficos(dado1, dado2);
             snprintf(data_buffer, sizeof(data_buffer),
                      "\n"
@@ -447,11 +540,12 @@ void tirarDados(int socket, int num_dados)
                      "⏳ Espera tu próximo turno...\n",
                      dadosGraficos, dado1, dado2, suma, partida->jugadores[jugadorIndex].puntuacion, partida->objetivo);
         }
+        // Enviar el mensaje al jugador que lanzó los dados.
         enviarMensaje(socket, data_buffer);
 
         // Notificar al oponente - enviar un mensaje conciso SIN los gráficos de los dados
         int oponenteIndex = (jugadorIndex == 0) ? 1 : 0;
-        // ...existing code...
+        // Componer un mensaje breve para el rival con la información relevante.
         char opponent_buffer[512];
         snprintf(opponent_buffer, sizeof(opponent_buffer),
                  "\n⏳ Tu rival ha jugado. Espera tu turno...\n"
@@ -467,13 +561,12 @@ void tirarDados(int socket, int num_dados)
         {
             enviarMensaje(partida->jugadores[oponenteIndex].socket, opponent_buffer);
         }
-// ...existing code...
 
-        // Cambiar turno e incrementar el número de turno
-        // Cambiar turno e incrementar el número de turno
+        // Cambiar el turno al oponente y aumentar contador de turnos.
         partida->turno = oponenteIndex;
         partida->numero_turno++;
 
+        // Si al sumar la puntuación del jugador se excede el objetivo, se planta automáticamente.
         if (partida->jugadores[jugadorIndex].puntuacion > partida->objetivo)
         {
             enviarMensaje(socket, "💥 ¡Te has pasado del objetivo! Te has plantado automáticamente.\n");
@@ -485,7 +578,7 @@ void tirarDados(int socket, int num_dados)
             // Solo enviar turno si el siguiente jugador NO está plantado
             if (!partida->jugadores[partida->turno].plantado)
             {
-                // Preparar el mensaje para el siguiente turno CON LIMPIEZA DE PANTALLA
+                // Preparar el mensaje para el siguiente turno CON INFORMACIÓN BÁSICA
                 snprintf(data_buffer, sizeof(data_buffer),
                          "=== TURNO %d ===\n"
                          "🎲 ¡ES TU TURNO! 🎲\n"
@@ -502,10 +595,9 @@ void tirarDados(int socket, int num_dados)
             }
             else
             {
-                // Si el siguiente jugador está plantado, seguir con el turno hasta que se plante
+                // Si el siguiente jugador está plantado, se busca el siguiente jugador no plantado.
                 enviarMensaje(partida->jugadores[partida->turno].socket,
                               "\nSe ha omitido tu turno, puesto que ya te has plantado\n. Espera a que termine la partida.\n");
-                // Buscar siguiente jugador no plantado
                 int siguiente_turno = (partida->turno + 1) % partida->num_jugadores;
                 int intentos = 0;
                 while (partida->jugadores[siguiente_turno].plantado && intentos < partida->num_jugadores)
@@ -535,7 +627,7 @@ void tirarDados(int socket, int num_dados)
                 }
                 else
                 {
-                    // Todos están plantados
+                    // Todos están plantados -> verificar fin de partida
                     verificarFinPartida(partida);
                 }
             }
@@ -543,10 +635,12 @@ void tirarDados(int socket, int num_dados)
     }
 }
 
+// Función para pasar el turno sin tirar dados (usar pase limitado)
 void noTirarDados(int socket)
 {
     int partidaIndex = -1;
 
+    // Localizar partida por socket
     for (int i = 0; i < match_count && i < MAX_PARTIDAS; i++)
     {
         for (int j = 0; j < MAX_JUGADORES; j++)
@@ -564,18 +658,21 @@ void noTirarDados(int socket)
         Match *partida = &active_matches[partidaIndex];
         int jugadorIndex = (partida->jugadores[0].socket == socket) ? 0 : 1;
 
+        // Validar turno
         if (partida->turno != jugadorIndex)
         {
             enviarMensaje(socket, "-Err. No es tu turno.\n");
             return;
         }
 
+        // Validar que queden pases disponibles
         if (partida->jugadores[jugadorIndex].no_tiradas_restantes <= 0)
         {
             enviarMensaje(socket, "-Err. No te quedan pases.\n");
             return;
         }
 
+        // Consumir un pase y cambiar turno
         partida->jugadores[jugadorIndex].no_tiradas_restantes--;
         partida->turno = (jugadorIndex == 0) ? 1 : 0;
         partida->numero_turno++;
@@ -604,7 +701,7 @@ void noTirarDados(int socket)
             enviarMensaje(partida->jugadores[partida->turno].socket, data_buffer);
             enviarMenuTurno(partida, partida->turno);
 
-            // Mensaje de espera para el otro jugador
+            // Mensaje de espera para el jugador que pasó
             snprintf(data_buffer, sizeof(data_buffer),
                      "=== TURNO %d ===\n"
                      "⏳ Esperando tu turno...\n"
@@ -650,17 +747,19 @@ void noTirarDados(int socket)
             }
             else
             {
-                // Todos están plantados
+                // Todos están plantados -> verificar fin de partida
                 verificarFinPartida(partida);
             }
         }
     }
 }
 
+// Acción para plantarse: marcar al jugador como plantado, notificar al rival y gestionar turno siguiente.
 void plantarse(int socket)
 {
     int partidaIndex = -1;
 
+    // Buscar partida por socket
     for (int i = 0; i < match_count && i < MAX_PARTIDAS; i++)
     {
         for (int j = 0; j < MAX_JUGADORES; j++)
@@ -678,15 +777,17 @@ void plantarse(int socket)
         Match *partida = &active_matches[partidaIndex];
         int jugadorIndex = (partida->jugadores[0].socket == socket) ? 0 : 1;
 
+        // Marcar al jugador como plantado
         partida->jugadores[jugadorIndex].plantado = 1;
 
         char data_buffer[MSG_SIZE];
+        // Informar al jugador que se ha plantado y su puntuación final.
         snprintf(data_buffer, sizeof(data_buffer),
                  "\nTe has plantado con %d puntos\n. Espera a que el otro jugador se plante.\n",
                  partida->jugadores[jugadorIndex].puntuacion);
         enviarMensaje(socket, data_buffer);
 
-        // Notificar al oponente
+        // Notificar al oponente del plantarse del rival
         int oponenteIndex = (jugadorIndex == 0) ? 1 : 0;
         snprintf(data_buffer, sizeof(data_buffer),
                  "🎯 Tu oponente %s se ha plantado con %d puntos.\n",
@@ -694,7 +795,7 @@ void plantarse(int socket)
                  partida->jugadores[jugadorIndex].puntuacion);
         enviarMensaje(partida->jugadores[oponenteIndex].socket, data_buffer);
 
-        // Si es el turno del jugador que se planta, buscar siguiente jugador no plantado
+        // Si era su turno, mover al siguiente jugador no plantado
         if (partida->turno == jugadorIndex)
         {
             int siguiente_turno = (jugadorIndex + 1) % partida->num_jugadores;
@@ -726,14 +827,16 @@ void plantarse(int socket)
             }
         }
 
+        // Comprobar si la partida ha terminado tras el plantarse y actuar en consecuencia.
         verificarFinPartida(partida);
     }
 }
 
 // Función MEJORADA para determinar el ganador con mensajes específicos por situación
+// Comprueba escenarios (ambos pasados, uno pasado, ambos por debajo, empate) y envía mensajes adecuados.
 void verificarFinPartida(Match *partida)
 {
-    // Verificar si ambos jugadores están plantados
+    // Contar cuántos jugadores están plantados (estado de finalización individual)
     int jugadores_plantados = 0;
     for (int i = 0; i < partida->num_jugadores; i++)
     {
@@ -743,6 +846,7 @@ void verificarFinPartida(Match *partida)
         }
     }
 
+    // Si todos los jugadores están plantados, determinar ganador/resultado final
     if (jugadores_plantados == partida->num_jugadores)
     {
         // AMBOS JUGADORES PLANTADOS - DETERMINAR GANADOR
@@ -892,34 +996,39 @@ void verificarFinPartida(Match *partida)
             }
         }
 
-        // Enviar opciones post-partida a AMBOS
+        // Enviar opciones post-partida a AMBOS (mensaje común MSG_VICTORIA)
         enviarMensaje(partida->jugadores[0].socket, MSG_VICTORIA);
         enviarMensaje(partida->jugadores[1].socket, MSG_VICTORIA);
 
-        // Eliminar partida
-        int index = partida - active_matches;
+        // Eliminar la partida y actualizar estado del servidor
+        int index = partida - active_matches; // cálculo del índice por punteros
         eliminarPartida(index);
         actualizarEstadoServidor();
     }
 }
 
 // Función MODIFICADA para actualizar el estado del servidor sin mostrar puntuaciones
+// Muestra en la consola del servidor información útil: usuarios logueados y partidas activas.
 void actualizarEstadoServidor()
 {
+    // Limpiar pantalla de la consola (depende del sistema).
     system("clear");
 
     printf("======= ESTADO DEL SERVIDOR =======\n");
     printf("👤 Usuarios conectados y logueados: \n");
     for (int i = 0; i < player_count && i < MAX_CLIENTS; i++)
     {
+        // Mostrar solo los usuarios en estado 2 (logueados)
         if (players[i].estado == 2)
         {
             printf("- %s (Socket: %d)\n", players[i].username, players[i].socket);
         }
     }
 
+    // Mostrar conteo de usuarios activos
     printf("\n📊 Número total de jugadores logueados: %d\n", active_player_count);
 
+    // Mostrar estado de partidas activas
     printf("\n🎮 Partidas activas: %d/%d\n", match_count, MAX_PARTIDAS);
     for (int i = 0; i < match_count && i < MAX_PARTIDAS; i++)
     {
@@ -940,12 +1049,14 @@ void actualizarEstadoServidor()
     printf("===================================\n");
 }
 
+// Eliminar una partida por índice: restaurar estados de jugadores y compactar el array de partidas.
 void eliminarPartida(int index)
 {
+    // Validar índice
     if (index < 0 || index >= match_count)
         return;
 
-    // Restablecer los estados de los jugadores en esta partida
+    // Restablecer los estados de los jugadores que participaron en esta partida
     for (int j = 0; j < active_matches[index].num_jugadores; j++)
     {
         int socket_jugador = active_matches[index].jugadores[j].socket;
@@ -962,14 +1073,17 @@ void eliminarPartida(int index)
         }
     }
 
+    // Compactar el array moviendo partidas posteriores hacia delante
     for (int i = index; i < match_count - 1; i++)
     {
         active_matches[i] = active_matches[i + 1];
     }
+    // Reducir el contador de partidas activas
     match_count--;
 }
 
 // Función MEJORADA para notificar abandono con mensajes específicos
+// Cuando un jugador abandona la partida, se notifica al oponente y se determina si el oponente gana.
 void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
 {
     if (partidaIndex < 0 || partidaIndex >= match_count)
@@ -978,7 +1092,7 @@ void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
     Match *partida = &active_matches[partidaIndex];
     int oponenteIndex = (jugadorIndex == 0) ? 1 : 0;
 
-    // Determinar ganador basado en puntuaciones
+    // Determinar ganador basado en puntuaciones y objetivo
     int puntosAbandonador = partida->jugadores[jugadorIndex].puntuacion;
     int puntosGanador = partida->jugadores[oponenteIndex].puntuacion;
     int objetivo = partida->objetivo;
@@ -987,7 +1101,7 @@ void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
 
     if (puntosGanador <= objetivo)
     {
-        // El jugador restante gana automáticamente si no se pasó
+        // El jugador restante gana automáticamente si no se pasó del objetivo
         snprintf(data_buffer, sizeof(data_buffer),
                  "\033[2J\033[H\n🏆 ¡HAS GANADO LA PARTIDA! 🏆\n"
                  "🎯 Objetivo: %d\n"
@@ -999,7 +1113,7 @@ void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
     }
     else
     {
-        // Ambos perdieron (el ganador también se pasó)
+        // Si el oponente también se había pasado, no hay ganador claro
         snprintf(data_buffer, sizeof(data_buffer),
                  "\033[2J\033[H\n🏆 PARTIDA TERMINADA 🏆\n"
                  "🎯 Objetivo: %d\n"
@@ -1010,9 +1124,11 @@ void notificarRivalAbandono(int partidaIndex, int jugadorIndex)
                  objetivo, puntosGanador, puntosAbandonador);
     }
 
+    // Enviar mensaje de resultado al jugador restante y opciones post-partida
     enviarMensaje(partida->jugadores[oponenteIndex].socket, data_buffer);
     enviarMensaje(partida->jugadores[oponenteIndex].socket, MSG_VICTORIA);
 
+    // Eliminar la partida y actualizar estado del servidor
     eliminarPartida(partidaIndex);
     actualizarEstadoServidor();
 }
