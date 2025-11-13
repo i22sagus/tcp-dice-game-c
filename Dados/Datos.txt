@@ -11,3 +11,7 @@ usuario10 1234
 usuario11 1234
 usuario12 1234
 usuario13 1234
+cletus 1234
+brandine 1234
+homer 1234
+marge 1234
