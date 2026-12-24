@@ -124,4 +124,4 @@ gcc cliente.c -o cliente
 ## Contribuyentes
 
 - **Sergio Sampedro Guerrero** — `i22sagus@uco.es` ([@i22sagus](https://github.com/i22sagus))
-- **Rafael Sánchez Molina** — `i22samor@uco.es` ([@Rafa227](https://github.com/Rafa227))
+- **Rafael Sánchez Molina** — `i22samor@uco.es` ([@RafaelSM2243](https://github.com/RafaelSM2243))
