@@ -1,4 +1,4 @@
-# p2-redes — El Juego de los Números en Red
+# tcp-dice-game-c — El Juego de los Números en Red
 
 > **Trabajo universitario** desarrollado para la asignatura de **Redes** (Práctica 2) en la **Universidad de Córdoba (UCO)**.
 
@@ -34,7 +34,7 @@ Aplicación **cliente-servidor en C** sobre **TCP/IP (IPv4)** que implementa en 
 ## Estructura del repositorio
 
 ```text
-p2-redes/
+tcp-dice-game-c/
 ├── README.md
 └── Dados/
     ├── servidor.c    # Punto de entrada del servidor TCP, bucle select() y despacho de comandos
